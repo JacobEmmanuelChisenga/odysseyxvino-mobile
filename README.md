@@ -119,9 +119,16 @@ npm run lint
 
 ## EAS builds (internal / store)
 
-Install and log in to EAS, then build:
+Install and log in to EAS, then build.
+
+**Before `eas build`:** commit and push `package-lock.json`, `eas.json`, and `.npmrc`. EAS runs `npm ci` and fails if the lockfile is out of sync with `package.json` or if GitHub is still on an old commit (e.g. Expo starter only).
 
 ```bash
+npm install --legacy-peer-deps   # refresh lockfile after dependency changes
+git add package-lock.json package.json eas.json .npmrc
+git commit -m "Sync lockfile for EAS"
+git push origin main
+
 npm install -g eas-cli
 eas login
 eas build --profile preview --platform android
