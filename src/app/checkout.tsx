@@ -30,7 +30,7 @@ import {
   type MobileMoneyPaymentMethod,
 } from '@/lib/mobile-money-methods';
 import { addressApi, cartApi, catalogApi, checkoutApi, ordersApi, paymentsApi, unwrapResource } from '@/services/api';
-import { ApiError, type Address, type Cart, type DeliveryTimeSlot, type DeliveryZone, type Order, type Promotion } from '@/services/api/types';
+import { ApiError, type Address, type Cart, type DeliveryEstimate, type DeliveryTimeSlot, type Order, type Promotion } from '@/services/api/types';
 
 type PaymentMethod = MobileMoneyPaymentMethod | 'card';
 
@@ -56,7 +56,7 @@ export default function CheckoutScreen() {
 
   const [cart, setCart] = useState<Cart | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
-  const [resolvedZone, setResolvedZone] = useState<DeliveryZone | null>(null);
+  const [estimate, setEstimate] = useState<DeliveryEstimate | null>(null);
   const [timeSlots, setTimeSlots] = useState<DeliveryTimeSlot[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [selectedTimeSlotId, setSelectedTimeSlotId] = useState<number | null>(null);
@@ -83,39 +83,46 @@ export default function CheckoutScreen() {
     loadCheckoutData();
   }, []);
 
-  async function fetchDeliveryZone(addressId: number): Promise<DeliveryZone | null> {
-    try {
-      const preview = await addressApi.deliveryZone(addressId);
-      setResolvedZone(preview.zone);
-      setError(null);
-      return preview.zone;
-    } catch (e) {
-      setResolvedZone(null);
-      const message = e instanceof ApiError ? e.firstError() : 'Could not determine delivery fee for this address.';
-      setError(message);
-      return null;
-    }
-  }
+  const selectedAddress = addresses.find((address) => address.id === selectedAddressId);
 
   useEffect(() => {
-    if (!selectedAddressId) {
-      setResolvedZone(null);
+    if (!selectedAddressId || !selectedAddress) {
+      setEstimate(null);
+      return;
+    }
+
+    if (selectedAddress.latitude == null || selectedAddress.longitude == null) {
+      setEstimate(null);
+      setError('Set a map pin on this address so we can assign a dispatch branch.');
+      return;
+    }
+
+    if (!cart || cart.item_count === 0) {
+      setEstimate(null);
       return;
     }
 
     let cancelled = false;
     (async () => {
       setZoneLoading(true);
-      await fetchDeliveryZone(selectedAddressId);
-      if (!cancelled) {
-        setZoneLoading(false);
+      try {
+        const next = await checkoutApi.estimate(selectedAddress.latitude as number, selectedAddress.longitude as number);
+        if (cancelled) return;
+        setEstimate(next);
+        setError(next.available ? null : next.message ?? 'We cannot deliver this order to that location.');
+      } catch (e) {
+        if (cancelled) return;
+        setEstimate(null);
+        setError(e instanceof ApiError ? e.firstError() : 'Could not calculate delivery for this pin.');
+      } finally {
+        if (!cancelled) setZoneLoading(false);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [selectedAddressId]);
+  }, [selectedAddressId, selectedAddress?.latitude, selectedAddress?.longitude, cart?.item_count]);
 
   async function loadCheckoutData() {
     setLoadingDeliveryOptions(true);
@@ -146,16 +153,15 @@ export default function CheckoutScreen() {
     }
   }
 
-  const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
   const selectedTimeSlot = timeSlots.find((slot) => slot.id === selectedTimeSlotId);
-  const deliveryFee = resolvedZone?.delivery_fee ?? 0;
+  const deliveryFee = estimate?.available ? (estimate.delivery?.fee ?? 0) : 0;
   const subtotal = cart?.subtotal ?? 0;
   const estimatedTotal = subtotal + deliveryFee;
   const itemCount = cart?.item_count ?? 0;
 
   const deliveryStepReady =
     selectedAddressId !== null && selectedTimeSlotId !== null && timeSlots.length > 0;
-  const deliveryReady = deliveryStepReady && resolvedZone !== null;
+  const deliveryReady = deliveryStepReady && estimate?.available === true;
 
   async function saveNewAddress(values: AddressFormValues) {
     setSavingAddress(true);
@@ -199,9 +205,9 @@ export default function CheckoutScreen() {
     setLoading(true);
     try {
       const addressId = await ensureAddress();
-      if (!resolvedZone || !selectedTimeSlotId) {
+      if (!estimate?.available || !selectedTimeSlotId) {
         setStep('delivery');
-        setError('Choose a valid delivery address and time slot on the Delivery step.');
+        setError(estimate?.message ?? 'Choose a pinned address that a branch can deliver to.');
         return;
       }
       const result = await checkoutApi.checkout({
@@ -345,13 +351,8 @@ export default function CheckoutScreen() {
         return;
       }
 
-      let zone = resolvedZone;
-      if (!zone) {
-        setZoneLoading(true);
-        zone = await fetchDeliveryZone(selectedAddressId);
-        setZoneLoading(false);
-      }
-      if (!zone) {
+      if (!estimate?.available) {
+        setError(estimate?.message ?? 'We cannot deliver this order to that location.');
         return;
       }
 
@@ -416,25 +417,25 @@ export default function CheckoutScreen() {
               </Pressable>
             ) : null}
 
-            {resolvedZone ? (
+            {estimate?.available && estimate.delivery && estimate.branch ? (
               <View style={styles.feeCard}>
                 <View style={styles.feeHeader}>
                   <AppIcon name="location" size={18} color={Brand.primary} />
-                  <Text style={styles.feeTitle}>Delivery fee</Text>
+                  <Text style={styles.feeTitle}>Dispatch</Text>
                 </View>
                 <Text style={styles.feeAmount}>
-                  {resolvedZone.currency} {resolvedZone.delivery_fee.toFixed(2)}
+                  {estimate.currency} {estimate.delivery.fee.toFixed(2)}
                 </Text>
                 <Text style={styles.feeHint}>
-                  Based on your address area. You do not need to pick a delivery zone manually.
+                  {estimate.branch.name} · {estimate.delivery.zone} · {estimate.delivery.distance_km.toFixed(1)} km
                 </Text>
               </View>
             ) : selectedAddressId ? (
               <View style={styles.feeCardMuted}>
                 <Text style={styles.feeHint}>
                   {zoneLoading
-                    ? 'Calculating delivery fee for your address…'
-                    : 'We could not calculate a delivery fee for this address. Set city/area to match your town (e.g. Ndola, Lusaka) or pick a suburb on the map.'}
+                    ? 'Finding the nearest branch that can fulfil this cart…'
+                    : 'Set a map pin. We assign the nearest branch that can deliver the full cart.'}
                 </Text>
               </View>
             ) : null}
@@ -557,8 +558,8 @@ export default function CheckoutScreen() {
                 icon="location"
                 label="Delivery fee"
                 value={
-                  resolvedZone
-                    ? `${resolvedZone.currency} ${resolvedZone.delivery_fee.toFixed(2)}`
+                  estimate?.available && estimate.delivery
+                    ? `${estimate.currency} ${estimate.delivery.fee.toFixed(2)}`
                     : 'Not available'
                 }
               />
@@ -583,7 +584,7 @@ export default function CheckoutScreen() {
 
             <View style={styles.totalsCard}>
               <TotalRow label="Subtotal" amount={subtotal} currency={cart?.currency ?? 'ZMW'} />
-              <TotalRow label="Delivery" amount={deliveryFee} currency={resolvedZone?.currency ?? cart?.currency ?? 'ZMW'} />
+              <TotalRow label="Delivery" amount={deliveryFee} currency={estimate?.currency ?? cart?.currency ?? 'ZMW'} />
               <View style={styles.totalLine}>
                 <Text style={styles.totalLabel}>Total</Text>
                 <Money amount={estimatedTotal} currency={cart?.currency ?? 'ZMW'} />

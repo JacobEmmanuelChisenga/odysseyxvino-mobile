@@ -246,6 +246,10 @@ export const checkoutApi = {
     apiRequest<{ data: import('@/services/api/types').DeliveryTimeSlot[] }>('/delivery-time-slots', {
       auth: false,
     }),
+  estimate: (latitude: number, longitude: number) =>
+    apiRequest<import('@/services/api/types').DeliveryEstimate>('/delivery/estimate', {
+      body: { latitude, longitude },
+    }),
   checkout: (payload: {
     address_id: number;
     delivery_date: string;

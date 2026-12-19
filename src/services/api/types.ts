@@ -125,6 +125,14 @@ export type Address = {
   is_default: boolean;
 };
 
+export type DeliveryEstimate = {
+  available: boolean;
+  message?: string;
+  currency: string;
+  branch?: { id: number; name: string; code?: string | null };
+  delivery?: { zone: string; zone_id: number; distance_km: number; fee: number };
+};
+
 export type DeliveryZone = {
   id: number;
   name: string;
@@ -158,6 +166,7 @@ export type Order = {
   delivery_address: string;
   delivery_date?: string | null;
   delivery_notes?: string | null;
+  warehouse?: { id: number; name: string; code?: string | null } | null;
   delivery_zone?: { id: number; name: string; delivery_fee: number } | null;
   delivery_time_slot?: { id: number; label: string } | null;
   items?: Array<{
