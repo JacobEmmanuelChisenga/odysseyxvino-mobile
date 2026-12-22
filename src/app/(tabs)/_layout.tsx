@@ -3,8 +3,6 @@ import { Tabs } from 'expo-router';
 import { AppTabBar } from '@/components/navigation/app-tab-bar';
 import { Brand } from '@/constants/brand';
 
-const hidden = { href: null as null };
-
 export default function TabsLayout() {
   return (
     <Tabs
@@ -21,12 +19,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="community" options={{ title: 'Community' }} />
       <Tabs.Screen name="orders" options={{ title: 'Orders' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
-
-      <Tabs.Screen name="wine/[id]" options={hidden} />
-      <Tabs.Screen name="chef/[id]" options={hidden} />
-      <Tabs.Screen name="notifications" options={hidden} />
-      <Tabs.Screen name="wishlist" options={hidden} />
-      <Tabs.Screen name="addresses" options={hidden} />
     </Tabs>
   );
 }

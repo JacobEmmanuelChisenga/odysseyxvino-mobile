@@ -13,7 +13,7 @@ export const AppRoutes = {
 } as const;
 
 export function wineRoute(id: number | string): Href {
-  return href(`/(tabs)/wine/${id}`);
+  return href(`/wine/${id}`);
 }
 
 export function toCart(): Href {

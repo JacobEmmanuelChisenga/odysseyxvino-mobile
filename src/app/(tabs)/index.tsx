@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -56,6 +56,9 @@ export default function HomeScreen() {
         try {
           const cart = unwrapResource(await cartApi.get());
           setCartCount(cart.item_count);
+          if ((cart.item_count ?? 0) === 0) {
+            setBanner((current) => (current?.type === 'ok' ? null : current));
+          }
         } catch {
           setCartCount(0);
         }
@@ -73,6 +76,12 @@ export default function HomeScreen() {
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (!banner) return;
+    const timer = setTimeout(() => setBanner(null), 5000);
+    return () => clearTimeout(timer);
+  }, [banner]);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';

@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Constants from 'expo-constants';
 import MapView, { Marker, type Region } from 'react-native-maps';
 
 import { AppIcon } from '@/components/ui/app-icon';
@@ -16,6 +17,13 @@ import { CardShadow } from '@/constants/brand';
 import { Spacing } from '@/constants/theme';
 import { captureCurrentLocationAddress } from '@/lib/current-location';
 import { defaultMapCenter, searchPlaces, type GeocodeResult } from '@/lib/geocode';
+
+function canRenderNativeMap(): boolean {
+  if (Platform.OS === 'ios') return true;
+  if (Platform.OS !== 'android') return false;
+  const apiKey = Constants.expoConfig?.android?.config?.googleMaps?.apiKey;
+  return typeof apiKey === 'string' && apiKey.trim().length > 0;
+}
 
 export type AddressFormValues = {
   label: string;
@@ -77,7 +85,6 @@ export function AddressForm({
     }),
     [coords.latitude, coords.longitude],
   );
-
   useEffect(() => {
     if (!searchQuery.trim() || searchQuery.trim().length < 3) {
       setSearchResults([]);
@@ -199,7 +206,7 @@ export function AddressForm({
         </View>
       ) : null}
 
-      {Platform.OS !== 'web' ? (
+      {canRenderNativeMap() ? (
         <View style={styles.mapWrap}>
           <MapView style={styles.map} region={mapRegion}>
             <Marker
@@ -222,8 +229,22 @@ export function AddressForm({
       ) : (
         <View style={styles.mapPlaceholder}>
           <Text style={styles.mapPlaceholderText}>
-            Map preview is available on mobile. Enter your address details below.
+            {Platform.OS === 'web'
+              ? 'Map preview is available on mobile. Enter your address details below.'
+              : 'Map preview needs a Google Maps key. Use current location or enter your address details below.'}
           </Text>
+          {Platform.OS !== 'web' ? (
+            <Pressable style={styles.mapAction} onPress={useCurrentLocation} disabled={locating}>
+              {locating ? (
+                <ActivityIndicator color={Brand.primary} size="small" />
+              ) : (
+                <AppIcon name="location" size={16} color={Brand.primary} />
+              )}
+              <Text style={styles.mapActionText}>
+                {locating ? 'Getting your location…' : 'Use current location'}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
 

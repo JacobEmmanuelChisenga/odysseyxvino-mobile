@@ -133,7 +133,7 @@ export default function WineDetailScreen() {
         <View style={styles.emptyState}>
           <AppIcon name="wine" size={40} color={Brand.muted} />
           <Text style={styles.emptyTitle}>{error ?? 'Wine not found'}</Text>
-          <SecondaryButton title="Back to shop" onPress={() => router.replace(href('/shop'))} />
+          <SecondaryButton title="Back to shop" onPress={() => router.replace(href('/(tabs)/shop'))} />
         </View>
       </SafeAreaView>
     );
