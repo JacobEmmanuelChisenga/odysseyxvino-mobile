@@ -10,16 +10,23 @@
       "autoIncrement": true
     },
     "preview": {
-      "distribution": "internal",
+      "distribution": "store",
       "autoIncrement": true,
       "node": "22.11.0",
+      "android": {
+        "buildType": "app-bundle"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.odysseyxvino.com/api/v1",
         "EXPO_PUBLIC_OTP_ENABLED": "false"
       }
     },
     "production": {
+      "distribution": "store",
       "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.odysseyxvino.com/api/v1",
         "EXPO_PUBLIC_OTP_ENABLED": "false"

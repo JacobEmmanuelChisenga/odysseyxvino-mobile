@@ -8,10 +8,17 @@ import { AuthProvider, useAuth } from '@/contexts/auth-context';
 
 SplashScreen.preventAutoHideAsync();
 
+// #region agent log
+fetch('http://127.0.0.1:7934/ingest/1c2b8a0b-156b-42ff-b2ee-41681e317cd5',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'443707'},body:JSON.stringify({sessionId:'443707',runId:'post-fix',hypothesisId:'A',location:'_layout.tsx:module',message:'JS bundle started',data:{platform:'native'},timestamp:Date.now()})}).catch(()=>{});
+// #endregion
+
 function RootNavigator() {
   const { ready } = useAuth();
 
   useEffect(() => {
+    // #region agent log
+    fetch('http://127.0.0.1:7934/ingest/1c2b8a0b-156b-42ff-b2ee-41681e317cd5',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'443707'},body:JSON.stringify({sessionId:'443707',runId:'post-fix',hypothesisId:'A',location:'_layout.tsx:RootNavigator',message:'Auth ready state',data:{ready},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     if (ready) {
       SplashScreen.hideAsync();
     }
