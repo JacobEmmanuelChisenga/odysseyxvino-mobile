@@ -18,6 +18,7 @@ import { OrderCard } from '@/components/orders/order-card';
 import { AppIcon } from '@/components/ui/app-icon';
 import { Brand } from '@/constants/brand';
 import { Spacing } from '@/constants/theme';
+import { usePollWhileFocused } from '@/hooks/use-poll-while-focused';
 import { href } from '@/lib/href';
 import { experienceBookingRoute, orderRoute, toExperiences } from '@/lib/routes';
 import { experiencesApi, ordersApi } from '@/services/api';
@@ -39,9 +40,9 @@ export default function OrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (isRefresh = false) => {
-    setError(null);
-    if (!isRefresh) setLoading(true);
+  const load = useCallback(async (isRefresh = false, quiet = false) => {
+    if (!quiet) setError(null);
+    if (!isRefresh && !quiet) setLoading(true);
     try {
       const [ordersRes, bookingsRes] = await Promise.all([
         ordersApi.list(),
@@ -50,7 +51,9 @@ export default function OrdersScreen() {
       setOrders(ordersRes.data ?? []);
       setBookings(bookingsRes.data ?? []);
     } catch {
-      setError('Could not load orders. Sign in and ensure the API is running.');
+      if (!quiet) {
+        setError('Could not load orders. Sign in and ensure the API is running.');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -60,6 +63,12 @@ export default function OrdersScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
+    }, [load]),
+  );
+
+  usePollWhileFocused(
+    useCallback(() => {
+      void load(false, true);
     }, [load]),
   );
 

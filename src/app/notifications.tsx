@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon, type AppIconName } from '@/components/ui/app-icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { usePollWhileFocused } from '@/hooks/use-poll-while-focused';
 import { Brand } from '@/constants/brand';
 import { Spacing } from '@/constants/theme';
 import { notificationsApi } from '@/services/api';
@@ -37,13 +38,15 @@ export default function NotificationsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setError(null);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setError(null);
     try {
       const res = await notificationsApi.list();
       setItems(res.data ?? []);
     } catch (e) {
-      setError(e instanceof ApiError ? e.firstError() : 'Could not load notifications');
+      if (!quiet) {
+        setError(e instanceof ApiError ? e.firstError() : 'Could not load notifications');
+      }
     } finally {
       setLoading(false);
     }
@@ -53,6 +56,12 @@ export default function NotificationsScreen() {
     useCallback(() => {
       setLoading(true);
       load();
+    }, [load]),
+  );
+
+  usePollWhileFocused(
+    useCallback(() => {
+      void load(true);
     }, [load]),
   );
 
@@ -94,7 +103,7 @@ export default function NotificationsScreen() {
           data={items}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={Brand.primary} />}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load()} tintColor={Brand.primary} />}
           ListEmptyComponent={<Text style={styles.empty}>{error ?? 'No notifications yet.'}</Text>}
           renderItem={({ item }) => {
             const { text } = formatNotification(item);

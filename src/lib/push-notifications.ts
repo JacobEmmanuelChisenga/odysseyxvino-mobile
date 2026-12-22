@@ -7,6 +7,12 @@ import { pushApi } from '@/services/api';
 
 type NotificationsModule = typeof import('expo-notifications');
 
+export type PushNotificationData = {
+  type?: string;
+  order_id?: number | string;
+  conversation_id?: number | string;
+};
+
 let notificationsModule: NotificationsModule | null | undefined;
 let handlerConfigured = false;
 
@@ -35,6 +41,10 @@ export function isPushEnvironmentSupported(): boolean {
   return true;
 }
 
+function easProjectId(): string | undefined {
+  return Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
+}
+
 async function loadNotifications(): Promise<NotificationsModule | null> {
   if (!isPushEnvironmentSupported()) {
     return null;
@@ -59,11 +69,26 @@ async function loadNotifications(): Promise<NotificationsModule | null> {
       handlerConfigured = true;
     }
 
+    if (Platform.OS === 'android') {
+      await notificationsModule.setNotificationChannelAsync('default', {
+        name: 'Orders and messages',
+        importance: notificationsModule.AndroidImportance.MAX,
+        vibrationPattern: [0, 250, 250, 250],
+        sound: 'default',
+        enableVibrate: true,
+        lockscreenVisibility: notificationsModule.AndroidNotificationVisibility.PUBLIC,
+      });
+    }
+
     return notificationsModule;
   } catch {
     notificationsModule = null;
     return null;
   }
+}
+
+export async function preparePushNotifications(): Promise<void> {
+  await loadNotifications();
 }
 
 export async function registerPushNotifications(): Promise<void> {
@@ -82,7 +107,10 @@ export async function registerPushNotifications(): Promise<void> {
     return;
   }
 
-  const token = await Notifications.getExpoPushTokenAsync();
+  const projectId = easProjectId();
+  const token = await Notifications.getExpoPushTokenAsync(
+    projectId ? { projectId } : undefined,
+  );
   await pushApi.register(token.data, Platform.OS);
 }
 
@@ -93,7 +121,10 @@ export async function unregisterPushNotifications(): Promise<void> {
   }
 
   try {
-    const token = await Notifications.getExpoPushTokenAsync();
+    const projectId = easProjectId();
+    const token = await Notifications.getExpoPushTokenAsync(
+      projectId ? { projectId } : undefined,
+    );
     await pushApi.unregister(token.data);
   } catch {
     // ignore when token unavailable
@@ -114,14 +145,14 @@ export function addInboxNotificationListener(onRefresh: () => void): () => void 
     }
 
     const received = Notifications.addNotificationReceivedListener((notification) => {
-      const data = notification.request.content.data as { type?: string };
+      const data = notification.request.content.data as PushNotificationData;
       if (data?.type === 'inbox_message') {
         onRefresh();
       }
     });
 
     const response = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as { type?: string };
+      const data = response.notification.request.content.data as PushNotificationData;
       if (data?.type === 'inbox_message') {
         onRefresh();
       }
@@ -129,6 +160,43 @@ export function addInboxNotificationListener(onRefresh: () => void): () => void 
 
     cleanup = () => {
       received.remove();
+      response.remove();
+    };
+  });
+
+  return () => {
+    cancelled = true;
+    cleanup?.();
+  };
+}
+
+export function addPushNotificationResponseListener(
+  onOpen: (data: PushNotificationData) => void,
+): () => void {
+  if (!isPushEnvironmentSupported()) {
+    return () => undefined;
+  }
+
+  let cancelled = false;
+  let cleanup: (() => void) | undefined;
+
+  void loadNotifications().then((Notifications) => {
+    if (cancelled || !Notifications) {
+      return;
+    }
+
+    const response = Notifications.addNotificationResponseReceivedListener((event) => {
+      onOpen((event.notification.request.content.data ?? {}) as PushNotificationData);
+    });
+
+    void Notifications.getLastNotificationResponseAsync().then((event) => {
+      if (!event || cancelled) {
+        return;
+      }
+      onOpen((event.notification.request.content.data ?? {}) as PushNotificationData);
+    });
+
+    cleanup = () => {
       response.remove();
     };
   });

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "326735927724",
+    "project_id": "odyssey-x-vino",
+    "storage_bucket": "odyssey-x-vino.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:326735927724:android:cc14ccef889818b4a0c209",
+        "android_client_info": {
+          "package_name": "com.odysseyxvino.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuhprgEPs2EbeSYtuFZPILZ2F5sjnwvo4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

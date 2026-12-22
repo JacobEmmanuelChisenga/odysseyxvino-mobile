@@ -22,6 +22,7 @@
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/odyssey-x-vino-logo.png"
       },
+      "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",

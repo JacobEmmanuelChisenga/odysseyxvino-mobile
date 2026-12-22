@@ -1,10 +1,16 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Brand } from '@/constants/brand';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { href } from '@/lib/href';
+import {
+  addPushNotificationResponseListener,
+  preparePushNotifications,
+} from '@/lib/push-notifications';
+import { orderRoute } from '@/lib/routes';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -16,6 +22,21 @@ function RootNavigator() {
       SplashScreen.hideAsync();
     }
   }, [ready]);
+
+  useEffect(() => {
+    void preparePushNotifications();
+
+    return addPushNotificationResponseListener((data) => {
+      if (data.order_id) {
+        router.push(orderRoute(data.order_id));
+        return;
+      }
+
+      if (data.type === 'inbox_message' && data.conversation_id) {
+        router.push(href(`/community/inbox/${data.conversation_id}`));
+      }
+    });
+  }, []);
 
   if (!ready) {
     return (

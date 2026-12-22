@@ -11,6 +11,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Brand, Money } from '@/components/ui/forms';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
+import { usePollWhileFocused } from '@/hooks/use-poll-while-focused';
 import { createIdempotencyKey } from '@/lib/idempotency';
 import { completeMobileMoneyCollection } from '@/lib/mobile-money-payment';
 import { mobileMoneyPhoneLabel, type MobileMoneyPaymentMethod } from '@/lib/mobile-money-methods';
@@ -31,21 +32,29 @@ export default function OrderDetailScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
-  const loadOrder = useCallback(async () => {
+  const loadOrder = useCallback(async (quiet = false) => {
     if (!id) return;
-    setError(null);
+    if (!quiet) setError(null);
     try {
       const result = await ordersApi.show(Number(id));
       setOrder(unwrapResource(result));
     } catch (e) {
-      setOrder(null);
-      setError(e instanceof ApiError ? e.firstError() : 'Order not found');
+      if (!quiet) {
+        setOrder(null);
+        setError(e instanceof ApiError ? e.firstError() : 'Order not found');
+      }
     }
   }, [id]);
 
   useFocusEffect(
     useCallback(() => {
       void loadOrder();
+    }, [loadOrder]),
+  );
+
+  usePollWhileFocused(
+    useCallback(() => {
+      void loadOrder(true);
     }, [loadOrder]),
   );
 
